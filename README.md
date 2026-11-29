@@ -1,4 +1,14 @@
-# restaurant_ev_charging
+# EV Charging Restaurant Finder – Find Great Places to Eat While Charging Your Electric Car
+
+Where can I find a good restaurant near an EV charging station? Where should I stop for lunch or dinner while fast charging on an electric vehicle road trip?
+
+This open-source EV road trip planner finds restaurants within walking distance of compatible DC fast charging stations, including Tesla Superchargers and CCS chargers.
+
+Instead of choosing your charging station first and settling for whatever food happens to be nearby, plan your charging stops around restaurants you actually want to visit.
+
+The project combines OpenChargeMap, Geoapify, Google Places or Yelp restaurant reviews, and Gemini AI to generate personalized dining and charging recommendations.
+
+It includes a Python FastAPI microservice, a REST API, and an interactive natural-language trip planning agent.# restaurant_ev_charging
 
 A FastAPI service and interactive AI agent that finds restaurants within walking distance of compatible DC fast-charging stations — useful for planning EV road trips.
 
