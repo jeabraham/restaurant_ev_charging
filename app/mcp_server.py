@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from functools import wraps
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Request
@@ -43,7 +44,7 @@ def create_mcp_server(
 ) -> FastMCP:
     mcp = FastMCP(
         "Restaurant EV Charging",
-        instructions="Select only connector standards usable by the vehicle, including any suitable adapters. Unknown compatibility must be verified.",
+        instructions=(Path(__file__).resolve().parent.parent / "chatgpt_instructions_short.txt").read_text(encoding="utf-8"),
         stateless_http=True,
         json_response=True,
         transport_security=TransportSecuritySettings(

@@ -4,6 +4,14 @@ Supporting detail for the EV charging-stop and restaurant planner. The GPT's mai
 instructions take precedence; this file expands on the schema, tiers, links, and
 validation so those instructions can stay short.
 
+## MCP client instructions
+
+The server reads `chatgpt_instructions_short.txt` from the deployed repository
+at startup and supplies its full contents through FastMCP's server-level
+`instructions`. Clients receive it in the MCP `initialize` response's
+`result.instructions`, not through `tools/list`. No GitHub fetch or separate
+resource discovery is needed. Restart or redeploy after changing the file.
+
 ## Vehicle context
 
 A North American Ford Mustang Mach-E with a NACS adapter can search

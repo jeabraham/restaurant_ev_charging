@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 import respx
@@ -110,7 +111,9 @@ async def test_mcp_validation_and_origin(test_client):
 async def test_official_mcp_client_and_safe_errors(test_client, monkeypatch):
     async with streamable_http_client("http://testserver/mcp", http_client=test_client) as (read, write, _):
         async with ClientSession(read, write) as session:
-            await session.initialize()
+            initialized = await session.initialize()
+            expected = (Path(__file__).resolve().parent.parent / "chatgpt_instructions_short.txt").read_text(encoding="utf-8")
+            assert initialized.instructions == expected
             assert {tool.name for tool in (await session.list_tools()).tools} == {
                 "find_dining_chargers", "geocode_location", "route"
             }
