@@ -3,9 +3,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-CCS_TYPE_IDS = {32, 33}
-NACS_TYPE_IDS = {30, 31}
-L2_TYPE_IDS = {1, 25}  # J1772 (North America) and IEC 62196 Type 2 (Mennekes)
+CCS_TYPE_IDS = {32: "CCS1", 33: "CCS2", 1040: "CCS2"}
+NACS_TYPE_IDS = {27, 30}
+L2_TYPE_IDS = {1, 25, 1036}  # J1772 (North America) and IEC 62196 Type 2 (Mennekes)
 FAST_CHARGE_MIN_KW = 50
 L2_MIN_KW = 3.0  # Standard 16 A / 240 V Level 2 chargers deliver 3.3–3.7 kW; Level 1 (120 V) is ~1.4 kW
 
@@ -21,6 +21,7 @@ def normalize_connector(
     requested_ccs: bool,
     requested_nacs: bool,
     requested_l2: bool = False,
+    connector_standards: list[str] | None = None,
 ) -> dict[str, Any] | None:
     connection_type = connection.get("ConnectionType") or {}
     title = str(connection_type.get("Title") or "")
@@ -30,27 +31,54 @@ def normalize_connector(
     if power_kw is None or power_kw < L2_MIN_KW:
         return None
 
+    title_lower = title.lower()
+    if type_id == 31 or "battery swap" in title_lower:
+        return None
     is_fast = power_kw >= FAST_CHARGE_MIN_KW
+    standards = set(connector_standards) if connector_standards is not None else None
+    ccs_standard = CCS_TYPE_IDS.get(type_id)
+    if not ccs_standard and ("ccs" in title_lower or "combo" in title_lower):
+        if re.search(r"(?:ccs|combo)[\s\-]*(?:type\s*)?1\b|type\s*1", title_lower):
+            ccs_standard = "CCS1"
+        elif re.search(r"(?:ccs|combo)[\s\-]*(?:type\s*)?2\b|type\s*2", title_lower):
+            ccs_standard = "CCS2"
+        else:
+            ccs_standard = "UNKNOWN"
+
+    is_tesla_connector = (
+        "nacs" in title_lower or "j3400" in title_lower
+        or ((type_id in NACS_TYPE_IDS or "tesla" in title_lower) and "type 2" not in title_lower)
+    )
 
     if is_fast:
-        if requested_ccs and (type_id in CCS_TYPE_IDS or "ccs" in title.lower()):
-            return {"type": "CCS", "level": "DC_FAST", "power_kw": power_kw}
+        if ccs_standard:
+            if (
+                (standards is None and requested_ccs)
+                or (standards is not None and (
+                    ccs_standard in standards
+                    or (ccs_standard == "UNKNOWN" and bool(standards & {"CCS1", "CCS2"}))
+                ))
+            ):
+                return {"type": "CCS", "standard": ccs_standard, "level": "DC_FAST", "power_kw": power_kw}
+            return None
 
-        if requested_nacs and (
-            type_id in NACS_TYPE_IDS
-            or "nacs" in title.lower()
-            or "tesla" in title.lower()
-        ):
-            return {"type": "NACS", "level": "DC_FAST", "power_kw": power_kw}
+        if ((standards is None and requested_nacs) or (standards is not None and "NACS" in standards)) and is_tesla_connector:
+            standard = "NACS" if "nacs" in title_lower or "j3400" in title_lower else "UNKNOWN"
+            return {"type": "NACS", "standard": standard, "level": "DC_FAST", "power_kw": power_kw}
 
-    if requested_l2 and (type_id in L2_TYPE_IDS or "j1772" in title.lower() or "type 2" in title.lower()):
-        return {"type": "J1772" if (type_id == 1 or "j1772" in title.lower()) else "Type2", "level": "L2", "power_kw": power_kw}
+    if not ccs_standard and (type_id in L2_TYPE_IDS or "j1772" in title_lower or "type 2" in title_lower):
+        standard = "J1772" if (type_id == 1 or "j1772" in title_lower) else "TYPE2"
+        if (standards is None and requested_l2) or (standards is not None and standard in standards):
+            return {"type": "J1772" if standard == "J1772" else "Type2", "standard": standard, "level": "L2", "power_kw": power_kw}
 
     # NACS connectors below fast-charge speed (e.g. Tesla Destination Chargers at 16–48 kW).
-    # Only included when the user explicitly requests L2 — a user asking for NACS without L2
-    # wants DC fast (Superchargers) only, not slow destination chargers.
-    if requested_l2 and requested_nacs and (type_id in NACS_TYPE_IDS or "nacs" in title.lower() or "tesla" in title.lower()):
-        return {"type": "NACS", "level": "L2", "power_kw": power_kw}
+    # Legacy NACS searches require l2=True for destination chargers.
+    if not is_fast and ((standards is None and requested_l2 and requested_nacs) or (standards is not None and "NACS" in standards)) and is_tesla_connector:
+        standard = "NACS" if "nacs" in title_lower or "j3400" in title_lower else "UNKNOWN"
+        return {"type": "NACS", "standard": standard, "level": "L2", "power_kw": power_kw}
+
+    if not type_id and not title:
+        return {"type": "UNKNOWN", "standard": "UNKNOWN", "level": "DC_FAST" if is_fast else "L2", "power_kw": power_kw}
 
     return None
 

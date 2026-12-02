@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+import respx
+from httpx import Response
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+from app.main import app, limiter
+from test_endpoint import _geoapify_features, _ocm_station
+
+HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+
+
+async def rpc(client, method, params=None):
+    response = await client.post(
+        "/mcp",
+        headers=HEADERS,
+        json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["result"]
+
+
+async def call(client, name, arguments):
+    return await rpc(client, "tools/call", {"name": name, "arguments": arguments})
+
+
+@respx.mock
+async def test_mcp_protocol_and_parity(test_client, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    limiter.reset()
+    respx.get("https://api.openchargemap.io/v3/poi").mock(return_value=Response(200, json=[
+        _ocm_station(station_id=100, power_kw=150, connection_type_id=32, connection_title="CCS Type 1"),
+        _ocm_station(station_id=101, power_kw=150, connection_type_id=33, connection_title="CCS Type 2"),
+        _ocm_station(station_id=102, power_kw=150, connection_type_id=0, connection_title="CCS"),
+    ]))
+    respx.get("https://api.geoapify.com/v2/places").mock(return_value=Response(200, json=_geoapify_features()))
+    geocode = respx.get("https://api.geoapify.com/v1/geocode/search").mock(return_value=Response(200, json={
+        "features": [{"properties": {"formatted": "Istanbul", "lat": 41, "lon": 29}}]
+    }))
+    routing = respx.get("https://api.geoapify.com/v1/routing").mock(return_value=Response(200, json={
+        "features": [{"properties": {"distance": 1000, "time": 100}, "geometry": None}]
+    }))
+    init = await rpc(test_client, "initialize", {
+        "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}
+    })
+    assert init["serverInfo"]["name"] == "Restaurant EV Charging"
+    tools = (await rpc(test_client, "tools/list"))["tools"]
+    assert {t["name"] for t in tools} == {"find_dining_chargers", "geocode_location", "route"}
+    dining_tool = next(t for t in tools if t["name"] == "find_dining_chargers")
+    assert "connector_standards" in dining_tool["inputSchema"]["properties"]
+    args = {"latitude": 51.467, "longitude": -109.156, "connector_standards": ["CCS1", "NACS"]}
+    rest = await test_client.post("/find-dining-chargers", json=args)
+    result = await call(test_client, "find_dining_chargers", args)
+    assert result["structuredContent"] == rest.json()
+    chargers = [result["structuredContent"]["results"][0]["charger"], *result["structuredContent"]["results"][0]["other_close_chargers"]]
+    assert {c["openchargemap_url"].rsplit("/", 1)[-1] for c in chargers} == {"100", "102"}
+    unknown = next(c for c in chargers if c["openchargemap_url"].endswith("/102"))
+    assert unknown["compatibility_status"] == "unknown"
+    assert unknown["connector_types"][0]["standard"] == "UNKNOWN"
+    adapted = await call(test_client, "find_dining_chargers", {**args, "connector_standards": ["CCS1", "CCS2", "NACS"]})
+    chargers = [adapted["structuredContent"]["results"][0]["charger"], *adapted["structuredContent"]["results"][0]["other_close_chargers"]]
+    assert {c["openchargemap_url"].rsplit("/", 1)[-1] for c in chargers} == {"100", "101", "102"}
+
+    geo = await call(test_client, "geocode_location", {
+        "query": "Istanbul", "limit": 2, "lang": "en", "filter": "countrycode:tr", "bias": "countrycode:tr"
+    })
+    assert geo["structuredContent"]["results"][0]["coordinates"] == {"lat": 41, "lon": 29}
+    assert geocode.calls.last.request.url.params["filter"] == "countrycode:tr"
+    assert geocode.calls.last.request.url.params["bias"] == "countrycode:tr"
+    routed = await call(test_client, "route", {
+        "waypoints": [{"lat": 41, "lon": 29}, {"lat": 42, "lon": 30}], "mode": "walk", "details": False
+    })
+    assert routed["structuredContent"]["total_distance_m"] == 1000
+    assert routing.calls.last.request.url.params["mode"] == "walk"
+    assert "details" not in routing.calls.last.request.url.params
+    assert "test_ocm_key" not in json.dumps(result)
+    assert "test_geo_key" not in json.dumps(geo)
+    limiter.reset()
+
+
+@respx.mock
+async def test_mcp_shares_rest_dining_rate_limit(test_client):
+    limiter.reset()
+    respx.get("https://api.openchargemap.io/v3/poi").mock(return_value=Response(200, json=[]))
+    args = {"latitude": 41, "longitude": 29}
+    for _ in range(10):
+        assert (await test_client.post("/find-dining-chargers", json=args)).status_code == 200
+        assert not (await call(test_client, "find_dining_chargers", args)).get("isError")
+    exceeded = await call(test_client, "find_dining_chargers", args)
+    assert exceeded["isError"]
+    assert "RATE_LIMIT_EXCEEDED" in exceeded["content"][0]["text"]
+    assert (await test_client.post("/find-dining-chargers", json=args)).status_code == 429
+    limiter.reset()
+
+
+async def test_mcp_validation_and_origin(test_client):
+    result = await call(test_client, "geocode_location", {"query": "x", "limit": 11})
+    assert result["isError"]
+    result = await call(test_client, "route", {"waypoints": [{"lat": 1, "lon": 2}, {"lat": 3, "lon": 4}], "mode": "invalid"})
+    assert result["isError"]
+    assert "INVALID_REQUEST" in result["content"][0]["text"]
+    response = await test_client.post("/mcp", headers={**HEADERS, "Origin": "https://evil.example"}, json={})
+    assert response.status_code == 403
+
+
+async def test_official_mcp_client_and_safe_errors(test_client, monkeypatch):
+    async with streamable_http_client("http://testserver/mcp", http_client=test_client) as (read, write, _):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            assert {tool.name for tool in (await session.list_tools()).tools} == {
+                "find_dining_chargers", "geocode_location", "route"
+            }
+            monkeypatch.setattr(app.state.geo_client, "is_configured", lambda: False)
+            result = await session.call_tool("geocode_location", {"query": "Istanbul"})
+            assert result.isError
+            assert "GEOAPIFY_NOT_CONFIGURED" in result.content[0].text

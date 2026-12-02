@@ -13,6 +13,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
+from conftest import running_app
 
 _REPO_ROOT = Path(__file__).parent.parent
 _PLACEHOLDER_GEO = "your_geoapify_api_key"
@@ -50,7 +51,7 @@ pytestmark = pytest.mark.skipif(
 async def integration_client(monkeypatch):
     monkeypatch.setenv("GEOAPIFY_API_KEY", _geo_key)
     monkeypatch.setenv("OPENCHARGEMAP_API_KEY", os.getenv("OPENCHARGEMAP_API_KEY", "test_ocm_key"))
-    async with app.router.lifespan_context(app):
+    async with running_app():
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://testserver") as client:
             yield client

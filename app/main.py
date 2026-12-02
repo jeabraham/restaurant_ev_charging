@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from starlette.routing import Route
 
 from app.clients.geoapify import GeoapifyClient
 from app.clients.google_places import GooglePlacesClient
@@ -20,6 +21,7 @@ from app.clients.openchargemap import OpenChargeMapClient
 from app.clients.yelp import YelpClient
 from app.config import load_settings
 from app.errors import ApiError
+from app.mcp_server import create_mcp_server
 from app.schemas import FindDiningChargersRequest, GeoRouteRequest
 from app.services.reviews import GooglePlacesReviewProvider, YelpReviewProvider
 from app.services.search import DiningChargerService
@@ -29,6 +31,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 logging.getLogger("app.services.search").setLevel(logging.DEBUG)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 limiter = Limiter(key_func=get_remote_address)
@@ -73,8 +76,11 @@ async def lifespan(app: FastAPI):
         enable_opening_hours=settings.enable_opening_hours,
     )
 
+    mcp = create_mcp_server(limited_dining_search, geo_geocode, geo_route)
+    app.state.mcp_http = mcp.streamable_http_app()
     try:
-        yield
+        async with mcp.session_manager.run():
+            yield
     finally:
         await shared_client.aclose()
 
@@ -150,8 +156,12 @@ async def generic_error_handler(_: Request, exc: Exception) -> JSONResponse:
 
 
 @app.post("/find-dining-chargers")
-@limiter.limit("20/minute")
 async def find_dining_chargers(request: Request, payload: FindDiningChargersRequest) -> dict:
+    return await limited_dining_search(request, payload)
+
+
+@limiter.shared_limit("20/minute", scope="dining_search")
+async def limited_dining_search(request: Request, payload: FindDiningChargersRequest) -> dict:
     service: DiningChargerService = app.state.dining_service
     return await service.find(payload)
 
@@ -317,3 +327,11 @@ async def geo_route(payload: GeoRouteRequest) -> dict[str, Any]:
             status_code=502,
         )
     return normalized
+
+
+class McpHttpEndpoint:
+    async def __call__(self, scope, receive, send):
+        await app.state.mcp_http(scope, receive, send)
+
+
+app.router.routes.append(Route("/mcp", endpoint=McpHttpEndpoint()))

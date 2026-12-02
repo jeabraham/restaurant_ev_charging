@@ -6,9 +6,11 @@ validation so those instructions can stay short.
 
 ## Vehicle context
 
-The user drives a Ford Mustang Mach-E with a NACS adapter. Eligible chargers:
-compatible CCS stations and compatible Tesla Superchargers. Keep `nacs: true` and
-`ccs: true` unless the user says otherwise.
+A North American Ford Mustang Mach-E with a NACS adapter can search
+`connector_standards: ["CCS1", "NACS"]`. A NACS adapter does not support CCS2;
+include CCS2 in Turkey or elsewhere only if the user confirms a suitable adapter.
+The legacy `ccs` filter includes both standards and does not establish compatibility.
+Label unknown compatibility as unknown and ask for verification.
 
 ## Result tiers (the `tier` field)
 
@@ -32,6 +34,8 @@ If `reviews` is absent, tell the user review data is unavailable — never inven
 ## Field schema
 
 Each `charger` carries:
+- `connector_types` — matched connectors with explicit `standard` or `UNKNOWN`
+- `compatibility_status` and `compatibility_notes` — unknown must be verified
 - `charger_speed` — DC_FAST / L2 / UNKNOWN
 - `is_fast_charger` — boolean
 - `status` — reliability signal; flag anything unreliable

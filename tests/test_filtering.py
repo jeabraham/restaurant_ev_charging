@@ -13,11 +13,13 @@ def test_power_and_connector_filtering():
 
     assert normalize_connector(ccs_conn, requested_ccs=True, requested_nacs=False) == {
         "type": "CCS",
+        "standard": "CCS2",
         "level": "DC_FAST",
         "power_kw": 150,
     }
     assert normalize_connector(nacs_conn, requested_ccs=False, requested_nacs=True) == {
         "type": "NACS",
+        "standard": "UNKNOWN",
         "level": "DC_FAST",
         "power_kw": 250,
     }
@@ -35,17 +37,20 @@ def test_l2_connector_filtering():
 
     assert normalize_connector(j1772_conn, requested_ccs=False, requested_nacs=False, requested_l2=True) == {
         "type": "J1772",
+        "standard": "J1772",
         "level": "L2",
         "power_kw": 11,
     }
     assert normalize_connector(type2_conn, requested_ccs=False, requested_nacs=False, requested_l2=True) == {
         "type": "Type2",
+        "standard": "TYPE2",
         "level": "L2",
         "power_kw": 22,
     }
     # 3.7 kW J1772 — a real-world standard 16 A Level 2 charger, should be accepted
     assert normalize_connector(standard_16a, requested_ccs=False, requested_nacs=False, requested_l2=True) == {
         "type": "J1772",
+        "standard": "J1772",
         "level": "L2",
         "power_kw": 3.7,
     }
@@ -63,11 +68,13 @@ def test_nacs_l2_connector_filtering():
     # Both nacs and l2 requested — destination charger included
     assert normalize_connector(tesla_dest, requested_ccs=False, requested_nacs=True, requested_l2=True) == {
         "type": "NACS",
+        "standard": "UNKNOWN",
         "level": "L2",
         "power_kw": 16,
     }
     assert normalize_connector(tesla_dest_48, requested_ccs=False, requested_nacs=True, requested_l2=True) == {
         "type": "NACS",
+        "standard": "UNKNOWN",
         "level": "L2",
         "power_kw": 48,
     }
@@ -75,6 +82,20 @@ def test_nacs_l2_connector_filtering():
     assert normalize_connector(tesla_dest, requested_ccs=False, requested_nacs=True, requested_l2=False) is None
     # nacs not requested — rejected
     assert normalize_connector(tesla_dest, requested_ccs=False, requested_nacs=False, requested_l2=True) is None
+
+
+def test_explicit_ccs_standards_and_unknowns():
+    ccs1 = {"PowerKW": 150, "ConnectionType": {"ID": 32, "Title": "CCS (Type 1)"}}
+    ccs2 = {"PowerKW": 150, "ConnectionType": {"ID": 33, "Title": "CCS (Type 2)"}}
+    generic = {"PowerKW": 150, "ConnectionType": {"Title": "CCS"}}
+    tesla_swap = {"PowerKW": 150, "ConnectionType": {"ID": 31, "Title": "Tesla Battery Swap"}}
+    assert normalize_connector(ccs1, True, True, connector_standards=["CCS1", "NACS"])["standard"] == "CCS1"
+    assert normalize_connector(ccs2, True, True, connector_standards=["CCS1", "NACS"]) is None
+    tesla_ccs2 = {"PowerKW": 150, "ConnectionType": {"ID": 33, "Title": "Tesla CCS (Type 2)"}}
+    assert normalize_connector(tesla_ccs2, True, True, connector_standards=["CCS1", "NACS"]) is None
+    assert normalize_connector(ccs2, True, True, connector_standards=["CCS1", "CCS2"])["standard"] == "CCS2"
+    assert normalize_connector(generic, True, True, connector_standards=["CCS1"])["standard"] == "UNKNOWN"
+    assert normalize_connector(tesla_swap, True, True) is None
 
 
 def test_charger_speed_label():

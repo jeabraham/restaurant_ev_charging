@@ -14,10 +14,10 @@ A FastAPI service and interactive AI agent that finds restaurants within walking
 
 ## Features
 
-- Search for DC fast chargers (CCS, NACS/Tesla) near any location via [OpenChargeMap](https://openchargemap.org)
+- Search for DC fast chargers (CCS1, CCS2, NACS/Tesla) near any location via [OpenChargeMap](https://openchargemap.org)
 - Find restaurants within a configurable walking distance of each charger via [Geoapify](https://www.geoapify.com)
 - Interactive natural-language agent powered by Gemini function calling
-- Rate-limited REST API (20 requests/minute per IP) with OpenAPI schema
+- REST API and Streamable HTTP MCP server; dining searches share a 20/minute per-IP limit
 - Optional restaurant review enrichment (ratings, price, open-now) via Yelp Fusion or Google Places
 
 ## Requirements
@@ -62,11 +62,54 @@ curl -X POST "http://127.0.0.1:8000/find-dining-chargers" \
     "longitude": -109.156,
     "radius_km": 10,
     "restaurant_radius_m": 500,
-    "nacs": true,
-    "ccs": true,
+    "connector_standards": ["CCS1", "NACS"],
     "tesla_only": false
   }'
 ```
+
+## Connector compatibility
+
+For REST and MCP searches, `connector_standards` is an optional non-empty array
+of `CCS1`, `CCS2`, `NACS`, `J1772`, and `TYPE2`. List only standards the vehicle
+can use, including any suitable adapters. It overrides the legacy `ccs`, `nacs`
+and `l2` filters; selecting an AC standard also includes matching L2 chargers.
+`NACS` includes NACS L2 and DC fast chargers. Existing requests without this
+array still work: `ccs: true` searches both CCS variants, `nacs: true` includes
+NACS/Tesla and `l2: true` includes L2, but these broad filters do not establish
+vehicle compatibility.
+
+For a North American Mustang Mach-E with a NACS adapter, use `["CCS1", "NACS"]`
+(add `J1772` if applicable). Its NACS adapter does **not** make it compatible
+with CCS2. In Turkey, include `CCS2` only if a suitable adapter is confirmed.
+`charger.connector_types` preserves the legacy `type` and adds `standard`;
+`compatibility_status` is `compatible` only for an explicitly selected known
+standard, otherwise `unknown`. A generic Tesla connector, generic CCS connector,
+missing connector information, unclear non-Tesla access, or Google fallback may
+be unknown; verify the plug, adapter, vehicle and station access before use.
+`other_close_chargers` includes the same connector and compatibility information.
+Compatibility is based on reported connector and access data, not a guarantee of
+charging availability or vehicle authorization.
+
+## MCP server
+
+Connect an MCP client using **Streamable HTTP** at
+`https://web-production-1f8a2.up.railway.app/mcp` (local: `http://127.0.0.1:8000/mcp`).
+The endpoint is stateless and supports JSON responses. It uses the service's
+configured provider keys; MCP clients do not need a Gemini key. Requests must use
+the public host or localhost; browser origins are restricted to those hosts.
+Errors are MCP tool errors (`isError`), not successful result objects.
+
+Tools expose top-level arguments (not a nested payload):
+
+| Tool | Arguments | Structured JSON result |
+|---|---|---|
+| `find_dining_chargers` | Required `latitude`, `longitude`; optional `radius_km` (10, max 100), `restaurant_radius_m` (500, max 2000), `preferred_radius_m` (800, max 2000), `nacs` (true), `ccs` (true), `l2` (false), `connector_standards` (see above), `tesla_only` (false; allows Tesla-only stations), `include_fast_food` (true), `max_results` (30, max 200) | Same as REST: `search`, `search_location`, `results` with `restaurant`, `charger`, `distance`, `tier`, optional `other_close_chargers`; and `diagnostics` including `tier_counts` and warnings. Links and review details are retained. Up to three protected top-rated results may exceed `max_results`. |
+| `geocode_location` | Required `query`; optional `limit` (5, 1–10), `lang` (2–10 characters), `filter`, `bias` | `query`, `total`, `results`; each result has `formatted`, `coordinates`, `components`, and `provider`. |
+| `route` | Required `waypoints` (at least two `{lat, lon}` objects); optional `mode` (`drive` by default; `truck`, `walk`, `bicycle`, `scooter`, `transit`, `approximated_transit`), `details` (true) | `mode`, `total_distance_m`, `total_duration_s`, `geometry`, `polyline`, `legs` with `steps`. |
+
+The MCP response supplies the object as `structuredContent` and JSON text
+content. Search limits are shared with REST (20 dining searches/minute/IP per
+service process); geocode and route retain their existing REST behavior.
 
 ## Geoapify pass-through endpoints
 
@@ -243,4 +286,4 @@ The schema is suitable for use as a ChatGPT Action or similar tool-calling integ
 
 - API keys are loaded from environment variables — never hardcoded.
 - `setup.env` is gitignored. Do not commit it.
-- Rate limiting (20 req/min per IP) is enforced on all endpoints.
+- Dining searches are limited to 20 requests/minute per IP across REST and MCP.

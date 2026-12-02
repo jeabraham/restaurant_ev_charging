@@ -119,7 +119,9 @@ class DiningChargerService:
             for connection in connections:
                 if not isinstance(connection, dict):
                     continue
-                normalized = normalize_connector(connection, payload.ccs, payload.nacs, payload.l2)
+                normalized = normalize_connector(
+                    connection, payload.ccs, payload.nacs, payload.l2, payload.connector_standards
+                )
                 if normalized:
                     connector_types.append(normalized)
 
@@ -134,17 +136,30 @@ class DiningChargerService:
             has_ccs = any(c["type"] == "CCS" for c in connector_types)
 
             compatibility_notes = None
+            compatibility_status = (
+                "compatible"
+                if payload.connector_standards is not None
+                and any(
+                    c["standard"] != "UNKNOWN"
+                    and c["standard"] != "NACS"
+                    for c in connector_types
+                )
+                else "unknown"
+            )
             if explicit_tesla_only and not payload.tesla_only:
                 continue
             if explicit_tesla_only and payload.tesla_only:
                 compatibility_notes = "Station is explicitly marked Tesla-only in OpenChargeMap data."
-            elif has_nacs and not has_ccs and not explicit_non_tesla_access:
+            elif has_nacs and compatibility_status == "unknown" and not explicit_non_tesla_access:
                 compatibility_notes = (
                     "OpenChargeMap data does not clearly indicate non-Tesla access for this Tesla/NACS connector."
                 )
 
-            if not has_ccs and not payload.tesla_only and not payload.nacs and has_nacs:
+            if not has_ccs and not payload.tesla_only and not payload.nacs and has_nacs and payload.connector_standards is None:
                 continue
+
+            if compatibility_status == "unknown" and not compatibility_notes:
+                compatibility_notes = "Connector standard, vehicle compatibility, or access is unknown; verify before relying on this charger."
 
             locality = self._locality_from_station(station)
             if locality:
@@ -173,6 +188,7 @@ class DiningChargerService:
                     "longitude": station_lon,
                     "status": station_status_value(station),
                     "compatibility_notes": compatibility_notes,
+                    "compatibility_status": compatibility_status,
                     "openchargemap_poi_id": station_id,
                     "openchargemap_url": openchargemap_details_url(station_id),
                     "plugshare_url": plugshare_url,
@@ -211,6 +227,7 @@ class DiningChargerService:
                         "longitude": glon,
                         "status": "Unknown",
                         "compatibility_notes": "Connector type and power level unknown — found via Google Places fallback. Verify before relying on this charger.",
+                        "compatibility_status": "unknown",
                         "openchargemap_poi_id": None,
                         "openchargemap_url": None,
                         "plugshare_url": plugshare_url,
@@ -436,9 +453,10 @@ class DiningChargerService:
             pairs = sorted(
                 entry["pairs"],
                 key=lambda p: (
+                    p["charger"]["compatibility_status"] == "compatible",
                     p["charger"]["maximum_power_kw"] * _POWER_WEIGHT
                     + (p["charger"].get("reviews", {}).get("rating", _DEFAULT_RATING) * _CHARGER_RATING_WEIGHT)
-                    - p["distance"]["straight_line_metres"] * _DISTANCE_COST
+                    - p["distance"]["straight_line_metres"] * _DISTANCE_COST,
                 ),
                 reverse=True,
             )
@@ -449,7 +467,7 @@ class DiningChargerService:
                 "charger": {
                     k: v
                     for k, v in primary_charger.items()
-                    if k not in ("connector_types", "latitude", "longitude", "openchargemap_poi_id")
+                    if k not in ("latitude", "longitude", "openchargemap_poi_id")
                 },
                 "distance": primary["distance"],
                 # Private, popped before returning; feeds tiering when reviews are absent.
@@ -462,6 +480,9 @@ class DiningChargerService:
                     {
                         "name": p["charger"]["name"],
                         "openchargemap_url": p["charger"]["openchargemap_url"],
+                        "connector_types": p["charger"]["connector_types"],
+                        "compatibility_status": p["charger"]["compatibility_status"],
+                        "compatibility_notes": p["charger"]["compatibility_notes"],
                         "straight_line_metres": p["distance"]["straight_line_metres"],
                         "estimated_walking_time_minutes": p["distance"][
                             "estimated_walking_time_minutes"

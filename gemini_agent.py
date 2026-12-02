@@ -117,7 +117,12 @@ _TOOLS = types.Tool(
                     ),
                     "ccs": types.Schema(
                         type=types.Type.BOOLEAN,
-                        description="Include CCS connectors (default true).",
+                        description="Legacy broad CCS filter (both CCS1 and CCS2); not proof of vehicle compatibility.",
+                    ),
+                    "connector_standards": types.Schema(
+                        type=types.Type.ARRAY,
+                        description="Only standards the vehicle can use, including suitable adapters: CCS1, CCS2, NACS, J1772, TYPE2. Overrides nacs, ccs and l2.",
+                        items=types.Schema(type=types.Type.STRING),
                     ),
                     "l2": types.Schema(
                         type=types.Type.BOOLEAN,
@@ -125,7 +130,11 @@ _TOOLS = types.Tool(
                     ),
                     "tesla_only": types.Schema(
                         type=types.Type.BOOLEAN,
-                        description="Only include Tesla-designated stations (default false).",
+                        description="Allow stations explicitly marked Tesla-only (default false).",
+                    ),
+                    "max_results": types.Schema(
+                        type=types.Type.INTEGER,
+                        description="Maximum ranked results before protected top-rated additions (default 30, max 200).",
                     ),
                 },
                 required=["latitude", "longitude"],

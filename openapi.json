@@ -191,6 +191,22 @@
                               "status": {
                                 "type": "string"
                               },
+                              "connector_types": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {"type": "string"},
+                                    "standard": {"type": "string", "enum": ["CCS1", "CCS2", "NACS", "J1772", "TYPE2", "UNKNOWN"]},
+                                    "level": {"type": "string"},
+                                    "power_kw": {"type": "number"}
+                                  }
+                                }
+                              },
+                              "compatibility_status": {
+                                "type": "string",
+                                "enum": ["compatible", "unknown"]
+                              },
                               "compatibility_notes": {
                                 "type": "string",
                                 "nullable": true
@@ -226,6 +242,15 @@
                                 "openchargemap_url": {
                                   "type": "string"
                                 },
+                                "connector_types": {
+                                  "type": "array",
+                                  "items": {"type": "object"}
+                                },
+                                "compatibility_status": {
+                                  "type": "string",
+                                  "enum": ["compatible", "unknown"]
+                                },
+                                "compatibility_notes": {"type": "string", "nullable": true},
                                 "straight_line_metres": {
                                   "type": "number"
                                 },
@@ -515,13 +540,30 @@
             "type": "boolean",
             "title": "Ccs",
             "default": true,
-            "description": "Include CCS (Combined Charging System) DC fast chargers."
+            "description": "Legacy broad filter for both CCS1 and CCS2; does not establish vehicle compatibility."
+          },
+          "connector_standards": {
+            "anyOf": [
+              {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string", "enum": ["CCS1", "CCS2", "NACS", "J1772", "TYPE2"]}
+              },
+              {"type": "null"}
+            ],
+            "default": null,
+            "description": "Vehicle-compatible standards, including suitable adapters. Overrides nacs, ccs and l2. A North American Mach-E with NACS adapter uses CCS1 and NACS, not CCS2 without a suitable adapter."
+          },
+          "l2": {
+            "type": "boolean",
+            "default": false,
+            "description": "Legacy filter for L2 chargers."
           },
           "tesla_only": {
             "type": "boolean",
             "title": "Tesla Only",
             "default": false,
-            "description": "Restrict results to Tesla Supercharger network only. Overrides nacs and ccs filters when true."
+            "description": "Allow stations explicitly marked Tesla-only."
           },
           "include_fast_food": {
             "type": "boolean",

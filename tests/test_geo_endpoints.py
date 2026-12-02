@@ -5,13 +5,14 @@ import respx
 from httpx import ASGITransport, AsyncClient, ReadTimeout, Response
 
 from app.main import app
+from conftest import running_app
 
 
 @pytest.fixture
 async def test_client_without_geo_key(monkeypatch):
     monkeypatch.setenv("OPENCHARGEMAP_API_KEY", "test_ocm_key")
     monkeypatch.setenv("GEOAPIFY_API_KEY", "")
-    async with app.router.lifespan_context(app):
+    async with running_app():
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://testserver") as client:
             yield client

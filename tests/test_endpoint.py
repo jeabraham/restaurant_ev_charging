@@ -7,6 +7,7 @@ import respx
 from httpx import ASGITransport, AsyncClient, Response
 
 from app.main import app
+from conftest import running_app
 
 
 def _ocm_station(*, station_id: int, power_kw: int, connection_type_id: int, connection_title: str):
@@ -118,7 +119,7 @@ def _tiering_features():
 @pytest.fixture
 async def test_client_with_yelp(monkeypatch):
     monkeypatch.setenv("YELP_API_KEY", "test_yelp_key")
-    async with app.router.lifespan_context(app):
+    async with running_app():
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://testserver") as client:
             yield client
@@ -128,7 +129,7 @@ async def test_client_with_yelp(monkeypatch):
 async def test_client_with_google(monkeypatch):
     monkeypatch.delenv("YELP_API_KEY", raising=False)
     monkeypatch.setenv("GOOGLE_PLACES_API_KEY", "test_google_key")
-    async with app.router.lifespan_context(app):
+    async with running_app():
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://testserver") as client:
             yield client
