@@ -1,5 +1,7 @@
 # EV Charging Restaurant Finder – Find Great Places to Eat While Charging Your Electric Car
 
+<img src="assets/restaurant-ev-charging-icon.png" alt="Restaurant EV Charging icon" width="128" height="128">
+
 Where can I find a good restaurant near an EV charging station? Where should I stop for lunch or dinner while fast charging on an electric vehicle road trip?
 
 This open-source EV road trip planner finds restaurants within walking distance of compatible DC fast charging stations, including Tesla Superchargers and CCS chargers.
