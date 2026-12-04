@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">Restaurant EV Charging</title>
+  <desc id="description">A location pin combining a dining fork and an electric bolt.</desc>
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="#10212b"/>
+  <path d="M256 64c-80 0-145 65-145 145 0 99 145 239 145 239s145-140 145-239c0-80-65-145-145-145Z" fill="#27d3a2"/>
+  <circle cx="256" cy="205" r="92" fill="#10212b"/>
+  <path d="M184 151v40m20-40v40m20-40v40m-40 0c0 13 9 21 20 21s20-8 20-21m-20 21v76" fill="none" stroke="#f5fbf9" stroke-linecap="round" stroke-linejoin="round" stroke-width="11"/>
+  <path d="m274 145-39 67h34l-20 63 59-85h-36l18-45Z" fill="#f5fbf9"/>
+</svg>
