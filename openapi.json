@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "https://web-production-1f8a2.up.railway.app"
+      "url": "https://restaurant-ev-charging.up.railway.app"
     }
   ],
   "paths": {

@@ -48,8 +48,8 @@ def create_mcp_server(
         stateless_http=True,
         json_response=True,
         transport_security=TransportSecuritySettings(
-            allowed_hosts=["web-production-1f8a2.up.railway.app", "localhost:*", "127.0.0.1:*", "[::1]:*", "testserver"],
-            allowed_origins=["https://web-production-1f8a2.up.railway.app", "http://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"],
+            allowed_hosts=["restaurant-ev-charging.up.railway.app", "web-production-1f8a2.up.railway.app", "localhost:*", "127.0.0.1:*", "[::1]:*", "testserver"],
+            allowed_origins=["https://restaurant-ev-charging.up.railway.app", "https://web-production-1f8a2.up.railway.app", "http://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"],
         ),
     )
 

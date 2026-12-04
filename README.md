@@ -95,11 +95,16 @@ charging availability or vehicle authorization.
 ## MCP server
 
 Connect an MCP client using **Streamable HTTP** at
-`https://web-production-1f8a2.up.railway.app/mcp` (local: `http://127.0.0.1:8000/mcp`).
+`https://restaurant-ev-charging.up.railway.app/mcp` (local: `http://127.0.0.1:8000/mcp`).
 The endpoint is stateless and supports JSON responses. It uses the service's
 configured provider keys; MCP clients do not need a Gemini key. Requests must use
 the public host or localhost; browser origins are restricted to those hosts.
 Errors are MCP tool errors (`isError`), not successful result objects.
+
+If the public domain changes, update `allowed_hosts` and `allowed_origins` in
+`app/mcp_server.py` and redeploy before reconnecting ChatGPT. An unlisted host
+returns HTTP 421; an unlisted browser origin returns HTTP 403. The previous
+Railway hostname remains allowed for existing clients.
 
 Tools expose top-level arguments (not a nested payload):
 

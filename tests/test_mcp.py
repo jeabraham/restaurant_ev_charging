@@ -29,6 +29,36 @@ async def call(client, name, arguments):
     return await rpc(client, "tools/call", {"name": name, "arguments": arguments})
 
 
+@pytest.mark.parametrize("host", [
+    "restaurant-ev-charging.up.railway.app",
+    "web-production-1f8a2.up.railway.app",
+])
+async def test_mcp_public_hosts(test_client, host):
+    url = f"https://{host}/mcp"
+    headers = {**HEADERS, "Origin": f"https://{host}"}
+    response = await test_client.post(url, headers=headers, json={
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-03-26", "capabilities": {},
+            "clientInfo": {"name": "test", "version": "1"},
+        },
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["result"]["serverInfo"]["name"] == "Restaurant EV Charging"
+    response = await test_client.post(url, headers=headers, json={
+        "jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {},
+    })
+    assert response.status_code == 200, response.text
+    assert {tool["name"] for tool in response.json()["result"]["tools"]} == {
+        "find_dining_chargers", "geocode_location", "route",
+    }
+
+
+async def test_mcp_rejects_untrusted_host(test_client):
+    response = await test_client.post("https://evil.example/mcp", headers=HEADERS, json={})
+    assert response.status_code == 421
+
+
 @respx.mock
 async def test_mcp_protocol_and_parity(test_client, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
