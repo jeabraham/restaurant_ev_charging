@@ -118,6 +118,9 @@ The MCP response supplies the object as `structuredContent` and JSON text
 content. Search limits are shared with REST (20 dining searches/minute/IP per
 service process); geocode and route retain their existing REST behavior.
 
+For the separate, unsubmitted ChatGPT plugin package, build instructions,
+review cases, and remaining blockers, see [submission preparation](docs/submission.md).
+
 ## Geoapify pass-through endpoints
 
 ### Geocode

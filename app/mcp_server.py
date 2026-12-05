@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Request
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 from pydantic import Field, ValidationError
 from slowapi.errors import RateLimitExceeded
 
@@ -52,8 +53,9 @@ def create_mcp_server(
             allowed_origins=["https://restaurant-ev-charging.up.railway.app", "https://web-production-1f8a2.up.railway.app", "http://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"],
         ),
     )
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True)
 
-    @mcp.tool(structured_output=True)
+    @mcp.tool(structured_output=True, annotations=read_only)
     @safe_tool
     async def find_dining_chargers(
         latitude: Annotated[float, Field(ge=-90, le=90)],
@@ -83,7 +85,7 @@ def create_mcp_server(
             raise RuntimeError("HTTP request context unavailable")
         return await dining_search(request, payload)
 
-    @mcp.tool(structured_output=True)
+    @mcp.tool(structured_output=True, annotations=read_only)
     @safe_tool
     async def geocode_location(
         query: Annotated[str, Field(min_length=1)],
@@ -95,7 +97,7 @@ def create_mcp_server(
         """Geocode a location; returns query, total and normalized results."""
         return await geocode(query=query, limit=limit, lang=lang, filter=filter, bias=bias)
 
-    @mcp.tool(structured_output=True)
+    @mcp.tool(structured_output=True, annotations=read_only)
     @safe_tool
     async def route(
         waypoints: Annotated[list[RouteWaypoint], Field(min_length=2)],
