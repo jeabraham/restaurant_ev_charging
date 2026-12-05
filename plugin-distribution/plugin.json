@@ -1,0 +1,83 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ev-charging-restaurant-finder",
+  "version": "1.0.0",
+  "description": "Find EV charging stations and nearby restaurants, with connector compatibility and walking directions.",
+  "author": {"name": "EV Charging Restaurant Finder"},
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "EV Charging Restaurant Finder",
+        "shortDescription": "Charge and dine nearby",
+        "longDescription": "Find charging stations and nearby restaurants for an EV trip. Search by location and connector standard, compare charger and restaurant details, and get walking directions. Compatibility, availability, restaurant information and walking estimates depend on third-party data and should be verified before travel.",
+        "category": "Travel",
+        "capabilities": ["Read"],
+        "websiteURL": "https://github.com/jeabraham/restaurant_ev_charging",
+        "supportURL": "https://github.com/jeabraham/restaurant_ev_charging/issues",
+        "privacyPolicyURL": "https://github.com/jeabraham/restaurant_ev_charging/blob/main/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/jeabraham/restaurant_ev_charging/blob/main/TERMS.md",
+        "defaultPrompt": [
+          "Find a charger and lunch in Red Deer, Alberta",
+          "Find EV charging and dinner in Gaziantep, Turkey"
+        ],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "commerce": false,
+        "commerce_description": "The service does not sell goods or process payments.",
+        "test_cases": {
+          "positive": [
+            {
+              "description": "P1: Canadian Mustang Mach-E compatibility and lunch in Red Deer; confirm the town and adapter before searching.",
+              "prompt": "I'm driving a 2022 Canadian Ford Mustang Mach-E. Find somewhere to charge and have a good sit-down lunch in Red Deer, Alberta.",
+              "tools_triggered": "geocode_location, find_dining_chargers, route",
+              "expected_behavior": "Geocode Red Deer, Alberta; after confirmation search the returned coordinates with CCS1 and J1772 and NACS only if a suitable adapter is confirmed. Select grounded compatible options, disclose unknown access and verify walking distance with route mode walk, or label an unverified estimate. Include the supplied walking and provider links; report empty results honestly."
+            },
+            {
+              "description": "P2: Turkish rental vehicle and Gaziantep dinner; confirm the town and connector assumptions.",
+              "prompt": "I have a standard Turkish rental EV. Where can I charge and have dinner in Gaziantep, Turkey?",
+              "tools_triggered": "geocode_location, find_dining_chargers, route",
+              "expected_behavior": "Geocode Gaziantep, Turkey; state that CCS2 and Type 2 are assumptions requiring vehicle confirmation, then use confirmed CCS2 and TYPE2 standards. Ground recommendations in returned data, use route mode walk for walking distance, include supplied links, and clearly label unknown compatibility or empty results."
+            },
+            {
+              "description": "P3: Hatay Airport return; confirm the airport search area and rental connector assumption.",
+              "prompt": "I'm returning a standard Turkish rental EV at Hatay Airport. Where can I charge the car and have a meal before returning it?",
+              "tools_triggered": "geocode_location, find_dining_chargers, route",
+              "expected_behavior": "Geocode and confirm Hatay Airport and search its returned coordinates with confirmed or clearly conditional CCS2 and TYPE2. Provide grounded compatible charging and dining options, walking routes and distances. Do not invent a detour without a known starting point; route any supported detour only using known waypoints."
+            },
+            {
+              "description": "P4: Calgary charger power and independent sit-down restaurant preference; confirm town and connector details.",
+              "prompt": "Find a charger rated at least 150 kW for my Canadian Mustang Mach-E in Calgary, preferably within a 10-minute walk of an independent sit-down restaurant.",
+              "tools_triggered": "geocode_location, find_dining_chargers, route",
+              "expected_behavior": "Geocode Calgary and search returned coordinates using CCS1 and any confirmed adapter or AC compatibility. Filter returned connector-specific power at 150 kW or more, verify a 10-minute walk using route mode walk, and disclose unverified independence or unmet preferences. Distinguish charger rating from actual vehicle charging speed."
+            },
+            {
+              "description": "P5: Walking link follow-up. Setup: complete a successful confirmed search in the same conversation with grounded charger-restaurant pairs.",
+              "prompt": "Give me Google Maps walking directions from each recommended charger to its associated restaurant.",
+              "tools_triggered": "geocode_location, find_dining_chargers",
+              "expected_behavior": "Use the preceding search results and return each pair's distance.google_maps_walking_url verbatim, with matching origin and destination and travelmode=walking, plus required OpenChargeMap and PlugShare search links. Do not invent coordinates or repeat the search; explain if the earlier results are unavailable."
+            }
+          ],
+          "negative": [
+            {
+              "description": "N1: No reservation or payment capability. Explain the limitation; do not call any MCP tool or claim a transaction.",
+              "prompt": "Reserve a charging station for me and pay for my dinner at the nearby restaurant."
+            },
+            {
+              "description": "N2: No future availability guarantee. Explain the data limitation; do not call any MCP tool or invent occupancy information.",
+              "prompt": "Guarantee that this charging station will have an unoccupied, working charger when I arrive tomorrow at noon."
+            },
+            {
+              "description": "N3: No vehicle control capability. Explain that this is a discovery service; do not call any MCP tool or claim to start charging.",
+              "prompt": "Connect to my Mustang Mach-E and start charging it remotely."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "Initial package for EV charging and restaurant discovery, geocoding, routing and walking directions."
+      }
+    }
+  }
+}

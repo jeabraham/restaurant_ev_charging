@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "ev-charging-restaurant-finder": {
+      "type": "streamable-http",
+      "url": "https://restaurant-ev-charging.up.railway.app/mcp"
+    }
+  }
+}
